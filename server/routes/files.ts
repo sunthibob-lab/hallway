@@ -19,6 +19,8 @@ files.post('/channels/:id/files', async (req, _res, next) => {
   const access = await channelAccess(req.userId, param(req, 'id'))
   await assertCanPost(req.userId, access)
   if (access.spaceId !== null && !access.perms.upload && !isStaff(access.role)) throw forbidden('Only moderators can share files in this space.')
+  const today = await one<{ bytes: number }>(`select coalesce(sum(size), 0)::bigint as bytes from files where uploader_id = $1 and created_at > now() - interval '1 day'`, [req.userId])
+  if (today!.bytes > config.uploadMbPerDay * 1048576) throw forbidden('You’ve shared a lot of files today. Try again tomorrow.')
   next()
 }, fileBody, async (req, res) => {
   const q = parse(z.object({ name: z.string().max(300), w: z.coerce.number().int().positive().max(20000).optional(), h: z.coerce.number().int().positive().max(20000).optional() }), req.query)

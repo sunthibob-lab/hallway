@@ -13,7 +13,7 @@
     "start": "NODE_ENV=production node dist/server/index.js",
     "cli": "node dist/server/cli.js",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test tests/api.test.ts",
+    "test": "tsx --test tests/api.test.ts tests/quality.test.ts",
     "test:e2e": "tsx tests/e2e.ts"
   },
   "dependencies": {

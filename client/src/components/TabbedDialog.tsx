@@ -14,7 +14,7 @@ export function TabbedDialog({ title, tabs, start }: { title: string; tabs: [id:
             </button>
           ))}
         </div>
-        <div role="tabpanel" className="min-w-0 flex-1 md:overflow-y-auto md:pr-1">{tabs.find(([id]) => id === tab)![2]()}</div>
+        <div role="tabpanel" className="min-w-0 flex-1 md:overflow-y-auto md:p-1">{tabs.find(([id]) => id === tab)![2]()}</div>
       </div>
     </Dialog>
   )

@@ -1,0 +1,30 @@
+# Render.com blueprint: New → Blueprint → pick this repository.
+services:
+  - type: web
+    name: hallway
+    runtime: node
+    plan: starter
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_VERSION
+        value: '22'
+      - key: DATABASE_URL
+        fromDatabase: { name: hallway-db, property: connectionString }
+      - key: FORCE_HTTPS
+        value: 'true'
+      - key: SIGNUP_CODE
+        sync: false
+      - key: ADMIN_USERNAME
+        sync: false
+      - key: TURN_URLS
+        sync: false
+      - key: TURN_USERNAME
+        sync: false
+      - key: TURN_PASSWORD
+        sync: false
+databases:
+  - name: hallway-db
+    plan: basic-256mb
+    postgresMajorVersion: '16'

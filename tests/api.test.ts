@@ -266,6 +266,23 @@ test('calls: a short connection drop does not end the call', async () => {
   await ben.waitFor('call:end')
 })
 
+test('calls: joining from another tab moves the call there', async () => {
+  ana.clear(); ben.clear()
+  await ana.join(dm)
+  await ben.join(dm)
+  const tab = new Client(server.url, 'ana-tab')
+  tab.cookie = ana.cookie
+  await tab.connect()
+  assert.equal((await tab.join(dm)).ok, true)
+  await ana.waitFor('call:removed', (e) => e.reason === 'moved')
+  ana.socket.emit('call:leave') // the old tab no longer controls the call
+  await sleep(150)
+  assert.equal(ben.saw('call:end'), false)
+  tab.socket.emit('call:leave')
+  await ben.waitFor('call:end')
+  tab.socket.disconnect()
+})
+
 test('blocking stops messages, calls and requests both ways', async () => {
   await ben.ok('PUT', `/blocks/${ana.id}`)
   assert.equal((await ana.req('POST', `/channels/${dm}/messages`, { content: 'x' })).status, 403)

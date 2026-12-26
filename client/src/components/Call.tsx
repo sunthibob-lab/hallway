@@ -1,5 +1,6 @@
 import { AudioLines, ChevronDown, Maximize2, MessageSquare, Mic, MicOff, Minimize2, MonitorUp, MonitorX, PhoneOff, PictureInPicture2, UserX, Video, VideoOff, Volume2, WifiOff } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useLocation } from 'wouter'
 import type { CallParticipant, Channel } from '../../../shared/types'
 import { canShareScreen, join, leave, pipSupported, retryPeer, toggleCamera, toggleMute, togglePictureInPicture, toggleScreen, useCall } from '../lib/call'
 import { nav, pathFor } from '../lib/notify'
@@ -84,9 +85,11 @@ function Tile({ t, big, onPick, main, canKick }: { t: TileInfo; big?: boolean; o
       {on && stream && state !== 'failed' ? (
         <VideoOut stream={stream} contain={t.screen} mirror={mine && !t.screen && mirror} main={main} />
       ) : (
-        <div className="absolute inset-0 grid place-items-center">
-          <UserAvatar id={userId} size={big ? 104 : 56} />
-        </div>
+        state !== 'failed' && (
+          <div className="absolute inset-0 grid place-items-center">
+            <UserAvatar id={userId} size={big ? 104 : 56} />
+          </div>
+        )
       )}
       {state === 'failed' ? (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/75 p-4 text-center text-white">
@@ -335,7 +338,8 @@ export function VoiceLobby({ channel, blockedReason, canVideo }: { channel: Chan
 /** Small call controls in the sidebar while you look at something else. */
 export function CallDock() {
   const v = useCall()
-  const active = useStore((s) => s.activeChannel)
+  const [here] = useLocation()
+  const navOpen = useStore((s) => s.navOpen && window.innerWidth < 768)
   const title = useStore((s) => {
     const c = findChannel(s, v.channelId)
     if (!c) return 'Call'
@@ -345,13 +349,15 @@ export function CallDock() {
   const call = useStore((s) => (v.channelId === null ? undefined : s.calls[v.channelId]))
   if (v.status === 'idle' || v.channelId === null) return null
   const path = pathFor(v.channelId)
+  // Looking at the call already: its own controls are on screen. (On a phone the sidebar covers it.)
+  if (here === path && !navOpen) return null
   return (
     <div data-testid="call-dock" className="mx-2 mb-2 rounded-2xl bg-raised p-2">
       <button onClick={() => (nav.go(path), useStore.setState({ navOpen: false }))} className="mb-1.5 flex w-full items-center gap-2.5 rounded-lg px-1.5 py-0.5 text-left hover:text-pencil-ink">
         <Signal />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-medium">{title}</span>
-          <span className="block text-xs text-muted">{v.status === 'joining' ? 'Connecting…' : v.status === 'reconnecting' ? 'Reconnecting…' : call?.ringing.length && call.participants.length < 2 ? 'Calling…' : call ? <Clock since={call.startedAt} /> : null}{active !== v.channelId && ' · Go back to call'}</span>
+          <span className="block text-xs text-muted">{v.status === 'joining' ? 'Connecting…' : v.status === 'reconnecting' ? 'Reconnecting…' : call?.ringing.length && call.participants.length < 2 ? 'Calling…' : call ? <Clock since={call.startedAt} /> : null}{' · Go back to call'}</span>
         </span>
       </button>
       <div className="flex gap-1">

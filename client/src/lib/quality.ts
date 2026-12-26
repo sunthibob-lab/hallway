@@ -29,6 +29,8 @@ export interface Sample {
 
 export interface Adapt {
   level: number
+  /** Recent average loss. Single readings jump around too much to act on. */
+  loss: number
   badStreak: number
   goodStreak: number
   cpuStreak: number
@@ -36,7 +38,7 @@ export interface Adapt {
   cpuSteps: number
 }
 
-export const newAdapt = (level: number): Adapt => ({ level, badStreak: 0, goodStreak: 0, cpuStreak: 0, cpuSteps: 0 })
+export const newAdapt = (level: number): Adapt => ({ level, loss: 0, badStreak: 0, goodStreak: 0, cpuStreak: 0, cpuSteps: 0 })
 
 /** Everyone sends their video to everyone else, so more people means less for each. */
 export function bestLevel(quality: Quality, others: number): number {
@@ -49,7 +51,8 @@ export function bestLevel(quality: Quality, others: number): number {
 
 /** Moves one step at a time: down quickly when things go wrong, up slowly once they stay good. */
 export function adapt(a: Adapt, s: Sample, best: number): Adapt {
-  const next = { ...a }
+  const loss = a.loss * 0.5 + s.loss * 0.5
+  const next = { ...a, loss }
   next.cpuStreak = s.cpuLimited ? a.cpuStreak + 1 : 0
   if (next.cpuStreak >= 4 && a.cpuSteps < 2) {
     next.cpuSteps++
@@ -60,9 +63,9 @@ export function adapt(a: Adapt, s: Sample, best: number): Adapt {
 
   const need = LEVELS[a.level].kbps * 1000
   const starved = s.available !== null && a.level !== PAUSED && s.available < need * 0.5
-  const bad = s.loss > 0.1 || starved
+  const bad = loss > 0.08 || starved
   next.badStreak = bad ? a.badStreak + 1 : 0
-  next.goodStreak = !bad && s.loss < 0.03 ? a.goodStreak + 1 : 0
+  next.goodStreak = !bad && loss < 0.03 ? a.goodStreak + 1 : 0
 
   // Turning video off completely takes longer, because people notice it.
   if (next.badStreak >= (a.level === PAUSED - 1 ? 5 : 2) && a.level < PAUSED) return { ...next, level: a.level + 1, badStreak: 0, goodStreak: 0 }

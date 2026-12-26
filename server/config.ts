@@ -34,6 +34,7 @@ export const config = {
   minAge: Math.max(13, num(env.MIN_AGE, 13)),
   uploads: bool(env.ALLOW_UPLOADS, true),
   maxUploadMb: num(env.MAX_UPLOAD_MB, 8),
+  uploadMbPerDay: num(env.MAX_UPLOAD_MB_PER_DAY, 200),
   uploadDir: (env.UPLOAD_DIR ?? '').trim(),
   screenShare: bool(env.ALLOW_SCREEN_SHARE, true),
   publicSpaces: bool(env.ALLOW_PUBLIC_SPACES, true),

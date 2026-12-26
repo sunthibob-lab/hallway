@@ -186,7 +186,21 @@ const scenarios: Record<string, () => Promise<void>> = {
     await a.getByRole('button', { name: 'Stop sharing your screen' }).click()
     await b.getByTestId('call-stage').getByText('Eli’s screen').waitFor({ state: 'detached' })
 
-    // Full screen, picture in picture, and carrying the call while looking elsewhere.
+    // A hidden tab asks the other side to stop sending video nobody sees.
+    const hide = (on: boolean) => b.evaluate((h: boolean) => {
+      Object.defineProperty(document, 'hidden', { value: h, configurable: true })
+      document.dispatchEvent(new Event('visibilitychange'))
+    }, on)
+    const frames = () => b.evaluate(() => document.querySelector<HTMLVideoElement>('video[data-main]')!.getVideoPlaybackQuality().totalVideoFrames)
+    await hide(true)
+    await b.waitForTimeout(700)
+    const paused = await frames()
+    await b.waitForTimeout(700)
+    assert.ok((await frames()) - paused <= 2, 'video stops while the tab is hidden')
+    await hide(false)
+    await until('video resumes', async () => (await frames()) > paused + 5)
+
+    // Full screen, and carrying the call while looking elsewhere.
     await a.getByRole('button', { name: 'Full screen' }).click()
     await a.getByRole('button', { name: 'Leave full screen' }).click()
     await a.getByRole('link', { name: /^Friends/ }).click()
