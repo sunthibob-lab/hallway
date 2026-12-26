@@ -51,6 +51,14 @@ export function stripJpegMetadata(b: Buffer): Buffer {
   return Buffer.concat(parts)
 }
 
+/** Phones write the place a video was taken as text like "+37.33-122.00/". Same length, all zeros. */
+export function blankVideoLocation(b: Buffer): Buffer {
+  const s = b.toString('latin1')
+  const out = Buffer.from(b)
+  for (const m of s.matchAll(/[+-]\d{2,6}\.\d+[+-]\d{3,7}\.\d+(?:[+-]\d+(?:\.\d+)?)?(?=\/|CRS|\0)/g)) out.write(m[0].replace(/\d/g, '0'), m.index, 'latin1')
+  return out
+}
+
 const pathOf = (fileId: string) => join(config.uploadDir, fileId)
 
 interface Upload {
@@ -75,6 +83,7 @@ export async function saveFile(u: Upload) {
     if (!mime) throw bad('That file type isn’t allowed. You can share pictures, PDFs, documents, slides, spreadsheets, text, audio and video.')
   }
   if (mime === 'image/jpeg') data = stripJpegMetadata(data)
+  else if (/^video\/|^audio\/mp4/.test(mime)) data = blankVideoLocation(data)
   const id = randomUUID()
   if (config.uploadDir) {
     await mkdir(config.uploadDir, { recursive: true })

@@ -58,14 +58,15 @@ function currentStatus(userId: number): Presence {
   return sockets.every((s) => s.data.idle) ? 'idle' : 'online'
 }
 
-export async function presenceOf(ids: number[]): Promise<Record<number, PresenceInfo>> {
+/** Pass the viewer, so people who blocked them simply look offline. */
+export async function presenceOf(ids: number[], viewer: number | null): Promise<Record<number, PresenceInfo>> {
   const out: Record<number, PresenceInfo> = {}
   if (!ids.length) return out
-  const list = await rows<{ id: number; at: string | null }>(
-    `select id, case when coalesce((settings->>'showLastActive')::boolean, true) and status_pref <> 'invisible' then last_active_at end as at from users where id = any($1)`,
-    [ids],
+  const list = await rows<{ id: number; at: string | null; hidden: boolean }>(
+    `select id, exists (select 1 from blocks where blocker_id = users.id and blocked_id = $2) as hidden, case when coalesce((settings->>'showLastActive')::boolean, true) and status_pref <> 'invisible' then last_active_at end as at from users where id = any($1)`,
+    [ids, viewer],
   )
-  for (const r of list) out[r.id] = { status: currentStatus(r.id), lastActive: r.at }
+  for (const r of list) out[r.id] = r.hidden ? { status: 'offline', lastActive: null } : { status: currentStatus(r.id), lastActive: r.at }
   return out
 }
 
@@ -76,17 +77,18 @@ export async function broadcastPresence(userId: number, force = false) {
   if (!force && lastSent.get(userId) === status) return
   lastSent.set(userId, status)
   if (status === 'offline') lastSent.delete(userId)
-  const info = (await presenceOf([userId]))[userId]
+  const info = (await presenceOf([userId], null))[userId]
   if (!info) return
-  const [friends, places] = await Promise.all([
+  const [friends, blocked, places] = await Promise.all([
     friendIds(userId),
+    rows<{ room: string }>(`select 'user:' || blocked_id as room from blocks where blocker_id = $1`, [userId]),
     rows<{ room: string }>(
       `select 'space:' || space_id as room from space_members where user_id = $1
        union all select 'channel:' || channel_id from channel_members where user_id = $1`,
       [userId],
     ),
   ])
-  io.to([`user:${userId}`, ...friends.map((f) => `user:${f}`), ...places.map((p) => p.room)]).emit('presence', { userId, ...info })
+  io.to([`user:${userId}`, ...friends.map((f) => `user:${f}`), ...places.map((p) => p.room)]).except(blocked.map((b) => b.room)).emit('presence', { userId, ...info })
 }
 
 export async function setStatusPref(userId: number, pref: StatusPref) {
@@ -100,7 +102,7 @@ export async function setStatusPref(userId: number, pref: StatusPref) {
 export async function sendFriends(userId: number, note?: { kind: 'request' | 'accepted'; userId: number }) {
   const state = await friendState(userId)
   const ids = [...state.friends, ...state.incoming, ...state.outgoing, ...state.blocked]
-  toUser(userId).emit('friends', { state, users: await usersById(ids), presence: await presenceOf(state.friends), note })
+  toUser(userId).emit('friends', { state, users: await usersById(ids), presence: await presenceOf(state.friends, userId), note })
 }
 
 export async function sendMe(userId: number) {

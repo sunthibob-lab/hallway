@@ -136,6 +136,8 @@ test('files: only allowed types, only for members, and photo locations are remov
   const exif = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe1, 0, 10]), Buffer.from('GPS-HERE'), Buffer.from([0xff, 0xda, 0, 2, 1, 2, 3, 0xff, 0xd9])])
   const j = await ana.ok('POST', `/channels/${dm}/files?name=me.jpg`, exif)
   assert.equal(((await ana.req('GET', `/files/${j.id}`)).body as Buffer).includes('GPS'), false)
+  const mov = await ana.ok('POST', `/channels/${dm}/files?name=trip.mov`, Buffer.from('moov\u0000+37.3349-122.0090+010.000/tail'))
+  assert.equal(String((await ana.req('GET', `/files/${mov.id}`)).body), 'moov\u0000+00.0000-000.0000+000.000/tail')
 })
 
 test('group chats: friends only, live to everyone, leaving works', async () => {
@@ -187,12 +189,14 @@ test('spaces: invites, roles, read-only and staff channels, timeouts, bans', asy
   await ben.ok('PATCH', `/spaces/${s.id}/members/${cam.id}`, { timeoutMinutes: 5 })
   assert.equal((await cam.req('POST', `/channels/${ch('general')}/messages`, { content: 'x' })).status, 403)
   assert.equal((await cam.join(ch('Study room'))).ok, false)
+  assert.equal((await cam.req('PUT', `/messages/${msg.id}/reactions/${encodeURIComponent('👍')}`)).status, 403)
   await ben.ok('PATCH', `/spaces/${s.id}/members/${cam.id}`, { timeoutMinutes: 0 })
   assert.equal((await cam.join(ch('Study room'))).ok, true)
   const spam = await cam.ok('POST', `/channels/${ch('general')}/messages`, { content: 'spam' })
   await ben.ok('POST', '/reports', { messageId: spam.id, reason: 'spam' })
   assert.equal((await cam.req('GET', `/spaces/${s.id}/reports`)).status, 403)
-  assert.equal((await ben.ok('GET', `/spaces/${s.id}/reports`)).reports[0].snapshot, 'spam')
+  const [report] = (await ben.ok('GET', `/spaces/${s.id}/reports`)).reports
+  assert.deepEqual([report.snapshot, report.reporterId], ['spam', null])
   await ben.ok('DELETE', `/messages/${spam.id}`)
   await ben.ok('PUT', `/spaces/${s.id}/bans/${cam.id}`)
   await cam.waitFor('call:removed', (e) => e.reason === 'kicked')
@@ -284,7 +288,11 @@ test('calls: joining from another tab moves the call there', async () => {
 })
 
 test('blocking stops messages, calls and requests both ways', async () => {
+  ana.clear()
   await ben.ok('PUT', `/blocks/${ana.id}`)
+  assert.equal((await ana.waitFor('presence', (e) => e.userId === ben.id)).status, 'offline')
+  assert.equal((await ana.ok('GET', `/dms/${dm}`)).presence[ben.id].status, 'offline')
+  assert.equal((await ben.ok('GET', `/dms/${dm}`)).presence[ana.id].status, 'online')
   assert.equal((await ana.req('POST', `/channels/${dm}/messages`, { content: 'x' })).status, 403)
   assert.equal((await ana.join(dm)).ok, false)
   assert.equal((await ana.req('POST', '/friends', { username: 'ben' })).status, 403)

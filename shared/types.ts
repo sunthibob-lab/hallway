@@ -174,6 +174,7 @@ export interface PublicSpace {
 
 export interface Report {
   id: number
+  /** Null for space moderators: only Hallway admins see who sent a report. */
   reporterId: number | null
   targetId: number | null
   spaceId: number | null

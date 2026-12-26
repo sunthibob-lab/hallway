@@ -19,8 +19,8 @@ export const LEVELS: Level[] = [
 export const PAUSED = LEVELS.length - 1
 
 export interface Sample {
-  /** Share of our packets the other side is missing, 0–1. */
-  loss: number
+  /** Share of our packets the other side is missing, 0–1. Null when no new report has come in. */
+  loss: number | null
   /** What the browser thinks the connection can carry, in bits per second. Safari doesn't say. */
   available: number | null
   /** The computer can't keep up with encoding. */
@@ -51,7 +51,7 @@ export function bestLevel(quality: Quality, others: number): number {
 
 /** Moves one step at a time: down quickly when things go wrong, up slowly once they stay good. */
 export function adapt(a: Adapt, s: Sample, best: number): Adapt {
-  const loss = a.loss * 0.5 + s.loss * 0.5
+  const loss = s.loss === null ? a.loss : a.loss * 0.5 + s.loss * 0.5
   const next = { ...a, loss }
   next.cpuStreak = s.cpuLimited ? a.cpuStreak + 1 : 0
   if (next.cpuStreak >= 4 && a.cpuSteps < 2) {
@@ -64,7 +64,8 @@ export function adapt(a: Adapt, s: Sample, best: number): Adapt {
   const need = LEVELS[a.level].kbps * 1000
   const starved = s.available !== null && a.level !== PAUSED && s.available < need * 0.5
   const bad = loss > 0.08 || starved
-  next.badStreak = bad ? a.badStreak + 1 : 0
+  // An old report must not count twice against the connection.
+  next.badStreak = !bad ? 0 : s.loss === null && !starved ? a.badStreak : a.badStreak + 1
   next.goodStreak = !bad && loss < 0.03 ? a.goodStreak + 1 : 0
 
   // Turning video off completely takes longer, because people notice it.

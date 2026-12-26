@@ -72,6 +72,10 @@ interface Peer {
   startedAt: number
   retryTimer: number | undefined
   last: { bytes: number; at: number }
+  /** When each of the other side's loss reports was made and first seen here. */
+  reports: Map<string, { stamp: number; at: number }>
+  /** Voice packets counted at the last check. */
+  heard: { got: number; lost: number }
 }
 
 let mySid = ''
@@ -369,6 +373,8 @@ function createPeer(userId: number, sid: string, offerer: boolean): Peer {
   const p: Peer = {
     userId, sid, pc, offerer, lanes: null, waitingIce: [], wantsVideo: true, everConnected: false, startedAt: Date.now(), retryTimer: undefined, last: { bytes: 0, at: 0 },
     adapt: newAdapt(bestLevel(usePrefs.getState().quality, peers.size + 1)),
+    reports: new Map(),
+    heard: { got: 0, lost: 0 },
   }
   peers.set(userId, p)
   setView((v) => ({ peers: { ...v.peers, [userId]: { state: 'connecting', audio: new MediaStream(), camera: new MediaStream(), screen: new MediaStream(), health: 'good' } } }))
@@ -644,8 +650,9 @@ async function checkStats() {
     if (!p.everConnected) continue
     const stats = await p.pc.getStats().catch(() => null)
     if (!stats || peers.get(p.userId) !== p) continue
-    let loss = 0
-    let inLost = 0
+    const now = performance.now()
+    let fresh: number | null = null
+    let recent = 0
     let rtt = 0
     let available: number | null = null
     let cpuLimited = false
@@ -653,23 +660,34 @@ async function checkStats() {
     stats.forEach((r) => byId.set(r.id, r))
     for (const r of byId.values()) {
       if (r.type === 'remote-inbound-rtp') {
-        loss = Math.max(loss, r.fractionLost ?? 0)
+        // The browser keeps showing the last report, even long after it was made.
+        const seen = p.reports.get(r.id)
+        const isNew = seen?.stamp !== r.timestamp
+        if (isNew) p.reports.set(r.id, { stamp: r.timestamp, at: now })
+        const lost = r.fractionLost ?? 0
+        if (isNew) fresh = Math.max(fresh ?? 0, lost)
+        if (isNew || now - seen!.at < 9000) recent = Math.max(recent, lost)
         rtt = Math.max(rtt, (r.roundTripTime ?? 0) * 1000)
       } else if (r.type === 'candidate-pair' && r.nominated && r.state === 'succeeded') {
         if (r.availableOutgoingBitrate) available = r.availableOutgoingBitrate
         rtt = Math.max(rtt, (r.currentRoundTripTime ?? 0) * 1000)
         if (byId.get(r.localCandidateId)?.candidateType === 'relay' || byId.get(r.remoteCandidateId)?.candidateType === 'relay') relayed = true
       } else if (r.type === 'outbound-rtp' && r.kind === 'video' && r.qualityLimitationReason === 'cpu') cpuLimited = true
-      else if (r.type === 'inbound-rtp' && r.kind === 'audio' && r.packetsReceived) inLost = Math.max(0, r.packetsLost) / (r.packetsReceived + Math.max(0, r.packetsLost))
+      else if (r.type === 'inbound-rtp' && r.kind === 'audio' && r.packetsReceived) {
+        const got = r.packetsReceived - p.heard.got
+        const lost = r.packetsLost - p.heard.lost
+        p.heard = { got: r.packetsReceived, lost: r.packetsLost }
+        if (got + lost > 0) recent = Math.max(recent, lost / (got + lost))
+      }
     }
     if (view().camera && p.wantsVideo) {
-      const next = adapt(p.adapt, { loss, available, cpuLimited }, best)
+      const next = adapt(p.adapt, { loss: fresh, available, cpuLimited }, best)
       const changed = next.level !== p.adapt.level
       p.adapt = next
       if (changed) await applyLevel(p)
       if (next.level === PAUSED) paused = true
     }
-    const health = healthOf(Math.max(loss, inLost), rtt)
+    const health = healthOf(recent, rtt)
     if (view().peers[p.userId]?.health !== health) patchPeer(p.userId, { health })
     if (health === 'poor' || (health === 'ok' && worst === 'good')) worst = health
   }

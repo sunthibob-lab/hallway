@@ -44,7 +44,7 @@ export function ReportList({ path, admin, spaceId }: { path: string; admin?: boo
               <h3 className="font-sans">{REASON_LABEL[r.reason] ?? r.reason}</h3>
               <span className="text-xs text-muted">{r.status !== 'open' && `${r.status === 'resolved' ? 'Resolved' : 'Dismissed'} by ${name(r.handledBy)} · `}{formatWhen(r.createdAt)}</span>
             </div>
-            <p className="text-sm text-muted">About {name(r.targetId)}, sent by {name(r.reporterId)}{admin && (r.spaceName ? ` in ${r.spaceName}` : r.channelId ? ' in a private chat' : '')}</p>
+            <p className="text-sm text-muted">About {name(r.targetId)}{admin && `, sent by ${name(r.reporterId)}`}{admin && (r.spaceName ? ` in ${r.spaceName}` : r.channelId ? ' in a private chat' : '')}</p>
             {r.snapshot && <blockquote className="mt-2 whitespace-pre-wrap rounded-xl bg-board px-3 py-2 text-sm" style={{ overflowWrap: 'anywhere' }}>{r.snapshot}</blockquote>}
             {r.details && <p className="mt-2 text-sm">“{r.details}”</p>}
             <div className="mt-3 flex flex-wrap gap-2">

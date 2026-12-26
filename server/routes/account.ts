@@ -28,7 +28,7 @@ publicAccount.get('/config', (_req, res) => {
 publicAccount.post('/register', async (req, res) => {
   if (!config.signupsOpen) throw forbidden('New accounts are closed right now.')
   // A whole class can share one school address, so this limit is generous.
-  limit('register', req.ip!, 60, 3600, 'Too many new accounts from this network. Try again later.')
+  limit('register', req.ip!, 150, 3600, 'Too many new accounts from this network. Try again later.')
   const input = parse(
     z.object({ username, displayName: z.string().default(''), password, birthYear: z.number().int().min(1900).max(2100), birthMonth: z.number().int().min(1).max(12), signupCode: z.string().default('') }),
     req.body,
@@ -99,7 +99,7 @@ account.get('/bootstrap', async (req, res) => {
   const body: Bootstrap = {
     me: profile,
     users: await usersById(known),
-    presence: await presenceOf([...new Set([me, ...friends.friends, ...dms.flatMap((d) => d.memberIds)])]),
+    presence: await presenceOf([...new Set([me, ...friends.friends, ...dms.flatMap((d) => d.memberIds)])], me),
     friends,
     dms,
     spaces,

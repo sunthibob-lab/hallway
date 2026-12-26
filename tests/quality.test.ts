@@ -25,6 +25,11 @@ test('one bad reading among good ones changes nothing', () => {
 test('loss that comes and goes still counts', () => {
   assert.ok(run(0, [0, 0.5, 0.25, 0, 0.5, 0.25, 0, 0.4].map((loss) => ({ ...good, loss }))).level >= 2)
 })
+test('one old report is not counted again and again', () => {
+  const noNews: Sample = { ...good, loss: null }
+  assert.equal(run(PAUSED - 1, [lossy, lossy, ...times(20, noNews)]).level, PAUSED - 1)
+  assert.equal(run(PAUSED, [good, noNews, noNews, noNews, noNews]).level, PAUSED - 1)
+})
 test('comes back step by step when the connection recovers', () => {
   assert.equal(run(PAUSED, times(4, good)).level, PAUSED)
   assert.equal(run(PAUSED, times(5, good)).level, PAUSED - 1)

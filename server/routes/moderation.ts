@@ -47,7 +47,8 @@ moderation.post('/reports', async (req, res) => {
 })
 
 const REPORT_SQL = `select r.*, s.name as space_name from reports r left join spaces s on s.id = r.space_id`
-async function reportPayload(list: Record<string, any>[]) {
+async function reportPayload(list: Record<string, any>[], showReporter: boolean) {
+  if (!showReporter) for (const r of list) r.reporter_id = null
   return {
     reports: list.map((r): Report => ({
       id: r.id, reporterId: r.reporter_id, targetId: r.target_id, spaceId: r.space_id, spaceName: r.space_name, messageId: r.message_id, channelId: r.channel_id,
@@ -68,6 +69,7 @@ moderation.get('/spaces/:id/reports', async (req, res) => {
          where r.space_id = $1 and coalesce(sm.role, 'member') = 'member' order by (r.status = 'open') desc, r.id desc limit 100`,
         [spaceId],
       ),
+      false, // Moderators are students too, so they don't see who sent a report.
     ),
   )
 })
@@ -103,7 +105,7 @@ moderation.get('/admin/overview', adminOnly, async (_req, res) => {
 })
 
 moderation.get('/admin/reports', adminOnly, async (_req, res) => {
-  res.json(await reportPayload(await rows(`${REPORT_SQL} order by (r.status = 'open') desc, r.id desc limit 200`)))
+  res.json(await reportPayload(await rows(`${REPORT_SQL} order by (r.status = 'open') desc, r.id desc limit 200`), true))
 })
 
 moderation.get('/admin/users', adminOnly, async (req, res) => {

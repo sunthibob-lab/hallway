@@ -1,7 +1,7 @@
 import { Router } from 'express'
 import { z } from 'zod'
 import type { MessagePage } from '../../shared/types.ts'
-import { areFriends, assertCanDm, assertCanPost, channelAccess, isStaff, settingsOf, spaceRole, visibleChannelIds, type Access } from '../access.ts'
+import { areFriends, assertCanDm, assertCanPost, channelAccess, isStaff, settingsOf, spaceRole, timedOut, visibleChannelIds, type Access } from '../access.ts'
 import { cancelRing, removeFromCall } from '../calls.ts'
 import { one, rows, run, tx } from '../db.ts'
 import { bad, cleanText, forbidden, id, limit, notFound, param, parse, text } from '../http.ts'
@@ -40,7 +40,7 @@ chat.post('/dms', async (req, res) => {
 async function dmPayload(me: number, channelId: number) {
   const [channel] = await listDms(me, channelId)
   if (!channel) throw notFound('That conversation isn’t available.')
-  return { channel, users: await usersById(channel.memberIds), presence: await presenceOf(channel.memberIds) }
+  return { channel, users: await usersById(channel.memberIds), presence: await presenceOf(channel.memberIds, me) }
 }
 
 chat.get('/dms/:id', async (req, res) => {
@@ -234,7 +234,7 @@ for (const method of ['put', 'delete'] as const) {
     const on = method === 'put'
     let changed: number
     if (on) {
-      if (a.spaceId === null) await assertCanPost(req.userId, a)
+      if (a.spaceId === null || timedOut(a.timeoutUntil)) await assertCanPost(req.userId, a)
       const kinds = await one<{ n: number }>('select count(distinct emoji)::int as n from reactions where message_id = $1 and emoji <> $2', [m.id, emoji])
       if (kinds!.n >= 20) throw bad('This message has enough different reactions.')
       changed = await run('insert into reactions (message_id, user_id, emoji) values ($1, $2, $3) on conflict do nothing', [m.id, req.userId, emoji])

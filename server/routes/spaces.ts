@@ -176,7 +176,7 @@ spaces.get('/spaces/:id/members', async (req, res) => {
   res.json({
     members: list.map((m): SpaceMember => ({ userId: m.user_id, role: m.role, joinedAt: m.joined_at, timeoutUntil: timedOut(m.timeout_until) ? m.timeout_until : null })),
     users: await usersById(ids),
-    presence: await presenceOf(ids),
+    presence: await presenceOf(ids, req.userId),
   })
 })
 
@@ -244,6 +244,9 @@ spaces.patch('/spaces/:id/members/:userId', async (req, res) => {
       await run('update space_members set role = $3 where space_id = $1 and user_id = $2', [spaceId, target, input.role])
     }
     await audit(spaceId, req.userId, `made someone ${input.role}`, await nameOf(target))
+    if (input.role === 'member') {
+      for (const c of await rows<{ id: number }>('select id from channels where space_id = $1 and staff_only', [spaceId])) removeFromCall(target, { channelId: c.id, notify: 'kicked' })
+    }
     await syncRooms(target)
   }
   if (input.timeoutMinutes !== undefined) {

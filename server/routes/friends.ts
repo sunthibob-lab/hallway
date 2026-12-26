@@ -5,7 +5,7 @@ import { areFriends, isBlockedEitherWay, settingsOf, shareSpace } from '../acces
 import { cancelRing, removeFromCall } from '../calls.ts'
 import { one, rows, run, tx } from '../db.ts'
 import { bad, forbidden, HttpError, id, limit, notFound, param, parse } from '../http.ts'
-import { presenceOf, sendFriends } from '../realtime.ts'
+import { broadcastPresence, presenceOf, sendFriends, toUser as live } from '../realtime.ts'
 import { toUser, USER_COLS } from '../store.ts'
 
 export const friends = Router()
@@ -76,12 +76,14 @@ friends.put('/blocks/:id', async (req, res) => {
     removeFromCall(req.userId, { channelId: dm.id })
     removeFromCall(other, { channelId: dm.id, notify: 'lost' })
   }
+  live(other).emit('presence', { userId: req.userId, status: 'offline', lastActive: null })
   await Promise.all([sendFriends(req.userId), sendFriends(other)])
   res.json({ ok: true })
 })
 
 friends.delete('/blocks/:id', async (req, res) => {
   await run('delete from blocks where blocker_id = $1 and blocked_id = $2', [req.userId, param(req, 'id')])
+  await broadcastPresence(req.userId, true)
   await sendFriends(req.userId)
   res.json({ ok: true })
 })
@@ -118,5 +120,5 @@ friends.get('/users/:id', async (req, res) => {
     [me, other],
   )
   const profile: UserProfile = { ...toUser(u), bio: u.bio, createdAt: u.created_at, mutualSpaces: other === me ? [] : mutualSpaces, mutualFriends: other === me ? 0 : mutual!.n }
-  res.json({ profile, presence: (await presenceOf([other]))[other] })
+  res.json({ profile, presence: (await presenceOf([other], me))[other] })
 })
