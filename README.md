@@ -64,7 +64,7 @@ docker compose exec -T db pg_dump -U hallway hallway | gzip > hallway-backup.sql
 
 This works on any host that runs a long-lived Node process and supports WebSockets, such as Render, Railway or Fly. Static or serverless hosting (Vercel, Netlify, GitHub Pages) doesn't work, because live messaging needs a process that stays running.
 
-**Render:** put the code in a GitHub repository, then choose New → Blueprint. `render.yaml` sets up the app and a database.
+**Render:** choose New → Blueprint and pick this repository. `render.yaml` sets up the app and a database, and Render asks you for `SIGNUP_CODE`. Add `ADMIN_USERNAME` and the `TURN_…` settings afterwards, in the service's **Environment** page.
 
 **Anything else:**
 

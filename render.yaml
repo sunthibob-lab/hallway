@@ -3,7 +3,7 @@ services:
   - type: web
     name: hallway
     runtime: node
-    plan: starter
+    plan: 0.5c-512mb
     buildCommand: npm ci --include=dev && npm run build
     startCommand: npm start
     healthCheckPath: /healthz
@@ -16,15 +16,8 @@ services:
         value: 'true'
       - key: SIGNUP_CODE
         sync: false
-      - key: ADMIN_USERNAME
-        sync: false
-      - key: TURN_URLS
-        sync: false
-      - key: TURN_USERNAME
-        sync: false
-      - key: TURN_PASSWORD
-        sync: false
+      # Add later under Environment: ADMIN_USERNAME, TURN_URLS, TURN_USERNAME, TURN_PASSWORD (see README).
 databases:
   - name: hallway-db
-    plan: basic-256mb
+    plan: 0.1c-256mb
     postgresMajorVersion: '16'
