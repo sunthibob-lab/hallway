@@ -396,3 +396,8 @@ setInterval(() => {
 }, 2000)
 
 export const isBlocked = (id: number) => get().friends.blocked.includes(id)
+
+// Side by side with another window there's no room for the member list: it would cover the chat.
+window.matchMedia('(max-width: 1179px)').addEventListener('change', (e) => {
+  if (e.matches && useStore.getState().panel === 'members') useStore.setState({ panel: null })
+})
