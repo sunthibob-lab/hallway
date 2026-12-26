@@ -199,6 +199,16 @@ export const migrations: string[] = [
   );
   create index audit_space on audit_log (space_id, id desc);
   `,
+
+  // Some hosts (Supabase) offer every table over a public web API unless row security is on.
+  // Hallway's own login owns the tables, so this doesn't affect it. Do the same for any new table.
+  `
+  do $$ declare t record; begin
+    for t in select tablename from pg_tables where schemaname = current_schema() and tableowner = current_user loop
+      execute format('alter table %I enable row level security', t.tablename);
+    end loop;
+  end $$;
+  `,
 ]
 
 /** Speeds up message search. Optional: some hosts do not allow extensions, and search works without it. */

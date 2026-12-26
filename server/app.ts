@@ -45,7 +45,7 @@ export function createApp() {
           connectSrc: ["'self'", `ws://${req.headers.host}`, `wss://${req.headers.host}`],
         },
       },
-      strictTransportSecurity: req.secure ? { maxAge: 15552000 } : false,
+      strictTransportSecurity: req.secure ? { maxAge: 15552000, includeSubDomains: false } : false,
       crossOriginEmbedderPolicy: false,
       referrerPolicy: { policy: 'same-origin' },
     })(req, res, next),
