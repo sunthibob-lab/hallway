@@ -1,0 +1,159 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@font-face {
+  font-family: 'Bricolage Grotesque Variable';
+  font-display: swap;
+  font-weight: 200 800;
+  src: url('@fontsource-variable/bricolage-grotesque/files/bricolage-grotesque-latin-wght-normal.woff2') format('woff2-variations');
+}
+
+/* Chalkboard, pencil and eraser. */
+:root {
+  color-scheme: dark;
+  --wall: 17 23 21;
+  --side: 22 30 27;
+  --board: 28 37 34;
+  --raised: 38 49 45;
+  --hover: 48 61 56;
+  --line: 50 64 59;
+  --chalk: 233 239 235;
+  --muted: 166 181 174;
+  --faint: 135 152 144;
+  --pencil: 247 190 68;
+  --on-pencil: 36 26 4;
+  --pencil-ink: 247 200 95;
+  --eraser: 242 124 120;
+  --on-eraser: 44 8 8;
+  --go: 104 201 137;
+  --on-go: 5 34 17;
+}
+:root[data-theme='light'] {
+  color-scheme: light;
+  --wall: 205 216 210;
+  --side: 226 233 229;
+  --board: 249 251 250;
+  --raised: 233 239 236;
+  --hover: 216 225 220;
+  --line: 205 215 210;
+  --chalk: 27 38 33;
+  --muted: 74 91 83;
+  --faint: 94 111 103;
+  --pencil: 243 179 45;
+  --on-pencil: 36 26 4;
+  --pencil-ink: 133 84 0;
+  --eraser: 196 53 53;
+  --on-eraser: 255 255 255;
+  --go: 34 128 72;
+  --on-go: 255 255 255;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    @apply bg-wall text-chalk font-sans text-[15px] leading-normal antialiased;
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+  h1,
+  h2,
+  h3 {
+    @apply font-display font-semibold;
+    text-wrap: balance;
+  }
+  :focus-visible {
+    outline: 2px solid rgb(var(--pencil-ink));
+    outline-offset: 2px;
+  }
+  input:focus-visible,
+  textarea:focus-visible {
+    outline-offset: 0;
+  }
+  ::selection {
+    background: rgb(var(--pencil) / 0.35);
+  }
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgb(var(--hover)) transparent;
+  }
+}
+
+@layer components {
+  .screen {
+    height: 100vh;
+    height: 100dvh;
+  }
+  .field {
+    @apply w-full rounded-xl border border-line bg-wall/50 px-3 py-2 text-chalk placeholder:text-faint;
+  }
+  :root[data-theme='light'] .field {
+    background: rgb(var(--board));
+  }
+
+  /* A space is a door. Light shines under it when there is something new inside. */
+  .door {
+    @apply relative block h-12 w-10 shrink-0;
+    perspective: 160px;
+  }
+  .door-inside,
+  .door-leaf {
+    position: absolute;
+    inset: 0;
+    border-radius: 14px 14px 3px 3px;
+    overflow: hidden;
+  }
+  .door-inside {
+    background: rgb(var(--pencil));
+  }
+  .door-leaf {
+    @apply grid place-items-center font-display text-base font-bold;
+    transform-origin: left center;
+    transition: transform 0.18s ease-out;
+  }
+  .door:hover .door-leaf {
+    transform: rotateY(-14deg);
+  }
+  .door[aria-current='page'] .door-leaf {
+    transform: rotateY(-32deg);
+  }
+  .door-light {
+    position: absolute;
+    left: 3px;
+    right: 3px;
+    bottom: -5px;
+    height: 3px;
+    border-radius: 3px;
+    background: rgb(var(--pencil));
+    box-shadow: 0 1px 7px 1px rgb(var(--pencil) / 0.7);
+  }
+
+  .msg-body {
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+  }
+  /* The browser skips drawing messages that are off screen. */
+  .msg-row {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 44px;
+  }
+  /* Skipping also clips, which would cut off the toolbar above a message. */
+  .msg-row:hover,
+  .msg-row:focus-within,
+  .msg-row[data-active] {
+    content-visibility: visible;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

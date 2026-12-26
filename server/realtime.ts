@@ -22,8 +22,6 @@ export const io = new Server<ClientEvents, ServerEvents, Record<string, never>, 
   pingInterval: 20_000,
   pingTimeout: 15_000,
   maxHttpBufferSize: 100_000,
-  // Long-polling is Socket.IO's standard fallback when a network drops WebSocket connections.
-  transports: ['websocket', 'polling'],
   allowRequest: (req, cb) => cb(null, sameOrigin(req.headers.origin, req.headers.host)),
 })
 

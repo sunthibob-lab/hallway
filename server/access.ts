@@ -47,6 +47,7 @@ export async function channelAccess(userId: number, channelId: number): Promise<
 }
 
 export async function assertCanPost(userId: number, a: Access) {
+  if (a.kind === 'voice') throw forbidden('Voice rooms don’t have a text chat.')
   if (a.kind === 'dm') {
     const other = await one<{ user_id: number }>('select user_id from channel_members where channel_id = $1 and user_id <> $2', [a.id, userId])
     if (!other) throw forbidden('This person no longer has an account.')
